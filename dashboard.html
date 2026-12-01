@@ -7,8 +7,8 @@
   body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; }
   header { background: #0b5ea8; color: white; padding: 16px 24px; font-size: 22px; }
   main { padding: 24px; max-width: 1100px; margin: auto; }
-  .cartes { display: flex; gap: 16px; flex-wrap: wrap; }
-  .carte { background: white; border-radius: 8px; padding: 16px; flex: 1; min-width: 180px;
+  .cartes { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .carte { background: white; border-radius: 8px; padding: 16px; flex: 1; min-width: 200px;
            box-shadow: 0 1px 3px #0003; }
   .titre { color: #667; font-size: 13px; }
   .valeur { font-size: 28px; font-weight: bold; margin-top: 6px; }
@@ -17,7 +17,6 @@
   table { width: 100%; border-collapse: collapse; background: white; margin-top: 24px; }
   th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #eee; }
   th { background: #e8eef4; }
-  tr.rejete { background: #fdecea; color: #b3261e; }
 </style>
 </head>
 <body>
@@ -27,12 +26,13 @@
     <div class="carte"><div class="titre">Compteur</div><div class="valeur" id="ref">-</div></div>
     <div class="carte"><div class="titre">Dernier index (m³)</div><div class="valeur" id="index">-</div></div>
     <div class="carte"><div class="titre">Dernière relève</div><div class="valeur" id="heure" style="font-size:18px">-</div></div>
-    <div class="carte"><div class="titre">Lectures valides / rejetées</div><div class="valeur" id="compte">-</div></div>
+  </div>
+  <div class="cartes">
     <div class="carte"><div class="titre">Débit (L/h)</div><div class="valeur" id="debit">-</div></div>
     <div class="carte" id="cartefuite"><div class="titre">Fuite</div><div class="valeur" id="fuite">-</div><div class="titre" id="diag"></div></div>
   </div>
   <table>
-    <thead><tr><th>Heure</th><th>Compteur</th><th>Index (m³)</th><th>Statut</th><th>Motif</th></tr></thead>
+    <thead><tr><th>Heure</th><th>Compteur</th><th>Index (m³)</th></tr></thead>
     <tbody id="lignes"></tbody>
   </table>
 </main>
@@ -43,7 +43,9 @@ async function rafraichir() {
   let h;
   try { h = await (await fetch("/historique")).json(); } catch (e) { return; }
 
+  // on ne garde que les lectures correctes
   const valides = h.filter(e => e.valide);
+
   if (valides.length) {
     const d = valides[valides.length - 1];
     set("ref", d.compteur);
@@ -54,7 +56,6 @@ async function rafraichir() {
     set("debit", "-"); set("fuite", "-"); set("diag", "");
     document.getElementById("cartefuite").className = "carte";
   }
-  set("compte", valides.length + " / " + (h.length - valides.length));
 
   try {
     const etats = await (await fetch("/etat")).json();
@@ -69,12 +70,9 @@ async function rafraichir() {
 
   const tbody = document.getElementById("lignes");
   tbody.replaceChildren();
-  for (const e of h.slice(-20).reverse()) {
+  for (const e of valides.slice(-20).reverse()) {
     const tr = document.createElement("tr");
-    if (!e.valide) tr.className = "rejete";
-    const cases = [e.heure.replace("T", " "), e.compteur, e.index,
-                   e.valide ? "✔ valide" : "✘ rejetée", e.motif];
-    for (const t of cases) {
+    for (const t of [e.heure.replace("T", " "), e.compteur, e.index]) {
       const td = document.createElement("td");
       td.textContent = t;
       tr.appendChild(td);
